@@ -2,9 +2,11 @@ package twilightforest.client.listeners;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudStatusBarHeightRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
@@ -20,6 +22,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import org.jetbrains.annotations.Nullable;
+import tamaized.beanification.PostConstruct;
+import tamaized.beanification.connector.fabric.RequiresEnvironment;
 import twilightforest.TFCommon;
 import twilightforest.client.overlay.ItemDisplayOverlay;
 import twilightforest.client.overlay.PortalOverlay;
@@ -36,7 +40,9 @@ import twilightforest.util.ComponentAlignment;
 import java.text.DecimalFormat;
 import java.util.*;
 
-public final class OverlayEventListeners {
+@RequiresEnvironment(EnvType.CLIENT)
+@tamaized.beanification.Component
+public class OverlayEventListeners {
 	public static final Map<Long, OreMeterInfoCache> ORE_METER_STAT_CACHE = new HashMap<>();
 	public static final Identifier QUEST_RAM_INDICATOR = TFCommon.prefix("quest_ram_indicator");
 	public static final Identifier HOSTILE_MOUNT_HUNGER_BAR = TFCommon.prefix("hostile_mount_hunger_bar");
@@ -50,14 +56,16 @@ public final class OverlayEventListeners {
 	private static final Identifier FORTIFICATION_SHIELD_SPRITE = TFCommon.prefix("fortification_shield");
 	private static final QuestingRamCurrentContext questingRamCurrentContext = QuestingRamCurrentContext.INSTANCE;
 
-	public static void init() {
-		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, OverlayEventListeners.QUEST_RAM_INDICATOR, (graphics, _) -> OverlayEventListeners.renderIndicator(graphics, graphics.guiWidth(), graphics.guiHeight()));
-		HudElementRegistry.attachElementAfter(VanillaHudElements.MOUNT_HEALTH, OverlayEventListeners.HOSTILE_MOUNT_HUNGER_BAR, (graphics, _) -> OverlayEventListeners.renderHostileMountHungerBar(graphics));
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, OverlayEventListeners.QUEST_RAM_INDICATOR, (graphics, _) -> this.renderIndicator(graphics, graphics.guiWidth(), graphics.guiHeight()));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.MOUNT_HEALTH, OverlayEventListeners.HOSTILE_MOUNT_HUNGER_BAR, (graphics, _) -> this.renderHostileMountHungerBar(graphics));
 		HudStatusBarHeightRegistry.addRight(HOSTILE_MOUNT_HUNGER_BAR, player -> shouldRenderHostileMountHunger(player, Minecraft.getInstance()) ? 10 : 0);
-		HudElementRegistry.addLast(OverlayEventListeners.ORE_METER_STATS, (graphics, _) -> OverlayEventListeners.renderOreMeterStats(graphics));
-		HudElementRegistry.attachElementAfter(VanillaHudElements.ARMOR_BAR, OverlayEventListeners.FORTIFICATION_SHIELD_COUNT, (graphics, _) -> OverlayEventListeners.renderShieldCount(graphics, graphics.guiWidth(), graphics.guiHeight()));
+		HudElementRegistry.addLast(OverlayEventListeners.ORE_METER_STATS, (graphics, _) -> this.renderOreMeterStats(graphics));
+		HudElementRegistry.attachElementAfter(VanillaHudElements.ARMOR_BAR, OverlayEventListeners.FORTIFICATION_SHIELD_COUNT, (graphics, _) -> this.renderShieldCount(graphics, graphics.guiWidth(), graphics.guiHeight()));
 		HudStatusBarHeightRegistry.addLeft(OverlayEventListeners.FORTIFICATION_SHIELD_COUNT, player -> shouldRenderShields(player, Minecraft.getInstance()) ? 10 : 0);
-		HudElementRegistry.addLast(OverlayEventListeners.PORTAL_OVERLAY, (graphics, _) -> OverlayEventListeners.renderPortalOverlay(graphics));
+		HudElementRegistry.addLast(OverlayEventListeners.PORTAL_OVERLAY, (graphics, _) -> this.renderPortalOverlay(graphics));
 		HudElementRegistry.addLast(OverlayEventListeners.ITEM_DISPLAY_OVERLAY, (graphics, _) -> ItemDisplayOverlay.render(graphics, OverlayEventListeners.getCameraPlayer()));
 	}
 
@@ -69,7 +77,7 @@ public final class OverlayEventListeners {
 		return player != null && !minecraft.gui.hud.isHidden() && (minecraft.gameMode.canHurtPlayer() || TFCommon.config().getShowFortificationShieldIndicatorInCreative()) && player.hasAttached(TFDataAttachments.FORTIFICATION_SHIELDS) && player.getAttachedOrCreate(TFDataAttachments.FORTIFICATION_SHIELDS).shieldsLeft() > 0 && TFCommon.config().getShowFortificationShieldIndicator();
 	}
 
-	public static void renderIndicator(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight) {
+	private void renderIndicator(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight) {
 		Minecraft minecraft = Minecraft.getInstance();
 		LocalPlayer player = minecraft.player;
 		Gui gui = minecraft.gui;
@@ -94,7 +102,7 @@ public final class OverlayEventListeners {
 		}
 	}
 
-	public static void renderHostileMountHungerBar(GuiGraphicsExtractor graphics) {
+	private void renderHostileMountHungerBar(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
 		LocalPlayer player = minecraft.player;
 		Gui gui = minecraft.gui;
@@ -105,7 +113,7 @@ public final class OverlayEventListeners {
 		}
 	}
 
-	public static void renderShieldCount(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight) {
+	private void renderShieldCount(GuiGraphicsExtractor graphics, int screenWidth, int screenHeight) {
 		Minecraft minecraft = Minecraft.getInstance();
 		LocalPlayer player = minecraft.player;
 		int shieldCount = player.getAttachedOrCreate(TFDataAttachments.FORTIFICATION_SHIELDS).shieldsLeft();
@@ -116,7 +124,7 @@ public final class OverlayEventListeners {
 		}
 	}
 
-	public static void renderOreMeterStats(GuiGraphicsExtractor graphics) {
+	private void renderOreMeterStats(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
 		LocalPlayer player = minecraft.player;
 		Gui gui = minecraft.gui;
@@ -154,7 +162,7 @@ public final class OverlayEventListeners {
 		}
 	}
 
-	public static void renderPortalOverlay(GuiGraphicsExtractor graphics) {
+	private void renderPortalOverlay(GuiGraphicsExtractor graphics) {
 		Minecraft minecraft = Minecraft.getInstance();
 		PortalOverlay.render(graphics, minecraft, minecraft.player);
 	}
@@ -316,7 +324,7 @@ public final class OverlayEventListeners {
 	}
 
 	@Nullable
-	public static Player getCameraPlayer() {
+	private static Player getCameraPlayer() {
 		return Minecraft.getInstance().getCameraEntity() instanceof Player player ? player : null;
 	}
 }

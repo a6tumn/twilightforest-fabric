@@ -11,9 +11,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.*;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.OutputTarget;
@@ -39,6 +41,9 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.apache.commons.lang3.tuple.Pair;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import tamaized.beanification.connector.fabric.RequiresEnvironment;
 import twilightforest.TFCommon;
 import twilightforest.block.CloudBlock;
 import twilightforest.client.renderer.TFWeatherRenderer;
@@ -50,14 +55,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
+@RequiresEnvironment(EnvType.CLIENT)
+@Component
 public class CloudEventListeners {
-	public static final CloudEventListeners INSTANCE = new CloudEventListeners();
-
 	private final List<PrecipitationRenderHelper> RENDER_HELPER = new ArrayList<>();
 
-	public static void init() {
-		ClientTickEvents.END_CLIENT_TICK.register(INSTANCE::tickWeatherEffects);
-		LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(INSTANCE::renderPrecipitation);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ClientTickEvents.END_CLIENT_TICK.register(this::tickWeatherEffects);
+		LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(this::renderPrecipitation);
 	}
 
 	record PrecipitationRenderHelper(BlockPos cloudPos, Biome.Precipitation precipitation, float precipitationLevel, int rainOnY) {

@@ -6,6 +6,7 @@ import carminite.events.neoforge.*;
 import com.ibm.icu.text.RuleBasedNumberFormat;
 import com.mojang.blaze3d.PrimitiveTopology;
 import com.mojang.blaze3d.vertex.*;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -41,6 +43,8 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import tamaized.beanification.PostConstruct;
+import tamaized.beanification.connector.fabric.RequiresEnvironment;
 import twilightforest.TFCommon;
 import twilightforest.block.GiantBlock;
 import twilightforest.block.MiniatureStructureBlock;
@@ -62,7 +66,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-public final class ClientGameEventListeners {
+@RequiresEnvironment(EnvType.CLIENT)
+@tamaized.beanification.Component
+public class ClientGameEventListeners {
 	private static final VoxelShape GIANT_BLOCK = Shapes.box(0.0D, 0.0D, 0.0D, 4.0D, 4.0D, 4.0D);
 	private static final MutableComponent WIP_TEXT = Component.translatable("misc.twilightforest.wip").withStyle(ChatFormatting.RED);
 	private static final MutableComponent EMPERORS_CLOTH_TOOLTIP = Component.translatable("item.twilightforest.emperors_cloth.desc").withStyle(ChatFormatting.GRAY);
@@ -74,25 +80,27 @@ public final class ClientGameEventListeners {
 	private static int lastAurora = 0;
 	private static final AuroraRenderer auroraRenderer = new AuroraRenderer();
 
-	public static void init() {
-		ItemTooltipCallback.EVENT.register((stack, _, _, lines) -> ClientGameEventListeners.addCustomTooltips(stack, lines));
-		ClientTickEvents.END_CLIENT_TICK.register(ClientGameEventListeners::clientTick);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ItemTooltipCallback.EVENT.register((stack, _, _, lines) -> this.addCustomTooltips(stack, lines));
+		ClientTickEvents.END_CLIENT_TICK.register(this::clientTick);
 		ScreenEvents.AFTER_INIT.register((_, screen, _, _) -> {
-			ClientGameEventListeners.customizeSplashes(screen);
-			ScreenEvents.remove(screen).register(_ -> ClientGameEventListeners.clearEntityRenderUtilMap());
+			this.customizeSplashes(screen);
+			ScreenEvents.remove(screen).register(_ -> this.clearEntityRenderUtilMap());
 		});
-		ClientEvents.RENDER_FRAME_POST.register(ClientGameEventListeners::endAuroraFrame);
-		ClientEvents.RENDER_FRAME_PRE.register(ClientGameEventListeners::killVignette);
-		HudElementRegistry.replaceElement(VanillaHudElements.MOUNT_HEALTH, hudElement -> (graphics, deltaTracker) -> ClientGameEventListeners.removeHostileMountHealth(hudElement, graphics, deltaTracker));
-		ClientEvents.CARMINITE_RENDER_LEVEL_AFTER_WEATHER.register(ClientGameEventListeners::renderAurora);
-		ClientEvents.CUSTOMIZE_BOSS_HEALTH_OVERLAY.register(ClientGameEventListeners::renderCustomBossbars);
-		LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(ClientGameEventListeners::renderGiantBlockOutlines);
-		ClientEvents.COMPUTE_CAMERA_ANGLES.register(ClientGameEventListeners::shakeCamera);
-		ItemTooltipCallback.EVENT.register((stack, _, _, lines) -> ClientGameEventListeners.translateBookAuthor(stack, lines));
-		ClientEvents.COMPUTE_FOV_MODIFIER.register(ClientGameEventListeners::updateBowFOV);
+		ClientEvents.RENDER_FRAME_POST.register(this::endAuroraFrame);
+		ClientEvents.RENDER_FRAME_PRE.register(this::killVignette);
+		HudElementRegistry.replaceElement(VanillaHudElements.MOUNT_HEALTH, hudElement -> (graphics, deltaTracker) -> this.removeHostileMountHealth(hudElement, graphics, deltaTracker));
+		ClientEvents.CARMINITE_RENDER_LEVEL_AFTER_WEATHER.register(this::renderAurora);
+		ClientEvents.CUSTOMIZE_BOSS_HEALTH_OVERLAY.register(this::renderCustomBossbars);
+		LevelRenderEvents.BEFORE_BLOCK_OUTLINE.register(this::renderGiantBlockOutlines);
+		ClientEvents.COMPUTE_CAMERA_ANGLES.register(this::shakeCamera);
+		ItemTooltipCallback.EVENT.register((stack, _, _, lines) -> this.translateBookAuthor(stack, lines));
+		ClientEvents.COMPUTE_FOV_MODIFIER.register(this::updateBowFOV);
 	}
 
-	public static void customizeSplashes(Screen screen) {
+	private void customizeSplashes(Screen screen) {
 		if (screen instanceof TitleScreen title) {
 			SplashRenderer renderer = title.splash;
 			if (renderer != null) {
@@ -105,21 +113,21 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void clearEntityRenderUtilMap() {
+	private void clearEntityRenderUtilMap() {
 		EntityCache.clearCache();
 	}
 
 	/**
 	 * Stop the game from rendering the mount health for unfriendly creatures
 	 */
-	public static void removeHostileMountHealth(HudElement hudElement, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+	private void removeHostileMountHealth(HudElement hudElement, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
 		if (HostileMountEventListeners.isRidingUnfriendly(Objects.requireNonNull(Minecraft.getInstance()).player)) {
 			return;
 		}
 		hudElement.extractRenderState(graphics, deltaTracker);
 	}
 
-	public static void renderAurora(CarminiteRenderLevelStageEvent.AfterWeather event) {
+	private void renderAurora(CarminiteRenderLevelStageEvent.AfterWeather event) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null)
 			return;
@@ -149,11 +157,11 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void endAuroraFrame(RenderFrameEvent.Post event) {
+	private void endAuroraFrame(RenderFrameEvent.Post event) {
 		auroraRenderer.endFrame();
 	}
 
-	public static void killVignette(RenderFrameEvent.Pre event) {
+	private void killVignette(RenderFrameEvent.Pre event) {
 		Minecraft minecraft = Minecraft.getInstance();
 		// only fire if we're in the twilight forest
 		if (minecraft.level != null && TFDimension.DIMENSION_KEY.equals(minecraft.level.dimension())) {
@@ -165,7 +173,7 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void clientTick(Minecraft mc) {
+	private void clientTick(Minecraft mc) {
 		if (!mc.isPaused()) {
 			time++;
 
@@ -220,7 +228,7 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void shakeCamera(ViewportEvent.ComputeCameraAngles event) {
+	private void shakeCamera(ViewportEvent.ComputeCameraAngles event) {
 		if (TFCommon.config().getFirstPersonEffects() && !Minecraft.getInstance().isPaused() && shakeIntensity > 0 && Minecraft.getInstance().player != null) {
 			event.setYaw((float) Mth.lerp(event.getPartialTick(), event.getYaw(), event.getYaw() + (Minecraft.getInstance().player.getRandom().nextFloat() * 2F - 1F) * shakeIntensity));
 			event.setPitch((float) Mth.lerp(event.getPartialTick(), event.getPitch(), event.getPitch() + (Minecraft.getInstance().player.getRandom().nextFloat() * 2F - 1F) * shakeIntensity));
@@ -229,7 +237,7 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void addCustomTooltips(ItemStack item, List<Component> lines) {
+	private void addCustomTooltips(ItemStack item, List<Component> lines) {
 		if (item.has(TFDataComponents.EMPERORS_CLOTH)) {
 			lines.add(1, EMPERORS_CLOTH_TOOLTIP);
 		}
@@ -242,7 +250,7 @@ public final class ClientGameEventListeners {
 	/**
 	 * Zooms in the FOV while using a bow, just like vanilla does in the AbstractClientPlayer's getFieldOfViewModifier() method (1.18.2)
 	 */
-	public static void updateBowFOV(ComputeFovModifierEvent event) {
+	private void updateBowFOV(ComputeFovModifierEvent event) {
 		Player player = event.getPlayer();
 		if (player.isUsingItem()) {
 			Item useItem = player.getUseItem().getItem();
@@ -254,7 +262,7 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static void translateBookAuthor(ItemStack stack, List<Component> lines) {
+	private void translateBookAuthor(ItemStack stack, List<Component> lines) {
 		if (stack.getItem() instanceof WrittenBookItem && stack.has(DataComponents.WRITTEN_BOOK_CONTENT)) {
 			if (stack.has(TFDataComponents.TRANSLATABLE_BOOK)) {
 				List<Component> components = lines;
@@ -268,7 +276,7 @@ public final class ClientGameEventListeners {
 		}
 	}
 
-	public static boolean renderGiantBlockOutlines(LevelRenderContext context, BlockOutlineRenderState blockOutlineRenderState) {
+	private boolean renderGiantBlockOutlines(LevelRenderContext context, BlockOutlineRenderState blockOutlineRenderState) {
 		BlockPos pos = blockOutlineRenderState.pos();
 		BlockState state = Minecraft.getInstance().level.getBlockState(pos);
 
@@ -300,7 +308,7 @@ public final class ClientGameEventListeners {
 		return true;
 	}
 
-	public static void renderCustomBossbars(CustomizeGuiOverlayEvent.BossEventProgress event) {
+	private void renderCustomBossbars(CustomizeGuiOverlayEvent.BossEventProgress event) {
 		if (event.getBossEvent() instanceof ClientTFBossBar bossEvent) {
 			event.setCanceled(true);
 			bossEvent.renderBossBar(event.getGuiGraphics(), event.getX(), event.getY());

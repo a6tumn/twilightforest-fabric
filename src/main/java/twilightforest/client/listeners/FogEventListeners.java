@@ -2,20 +2,30 @@ package twilightforest.client.listeners;
 
 import carminite.events.api.ClientEvents;
 import carminite.events.modified.CarminiteComputeFogColorEvent;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import tamaized.beanification.connector.fabric.RequiresEnvironment;
+import twilightforest.TFCommon;
 import twilightforest.init.TFBiomes;
 import twilightforest.init.TFDimension;
 
-public final class FogEventListeners {
+@RequiresEnvironment(EnvType.CLIENT)
+@Component
+public class FogEventListeners {
 	private static float spookyPercent = 0.0F;
 
-	public static void init() {
-		ClientEvents.CARMINITE_COMPUTE_FOG_COLOR.register(FogEventListeners::colorFog);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ClientEvents.CARMINITE_COMPUTE_FOG_COLOR.register(this::colorFog);
 	}
 
-	public static void colorFog(CarminiteComputeFogColorEvent event) {
+	private void colorFog(CarminiteComputeFogColorEvent event) {
 		if (event.getCamera().entity() instanceof LocalPlayer player && player.level() instanceof ClientLevel client && client.dimension() == TFDimension.DIMENSION_KEY) {
 			float[] colors = new float[]{event.getRed(), event.getGreen(), event.getBlue()};
 

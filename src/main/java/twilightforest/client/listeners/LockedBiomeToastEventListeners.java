@@ -1,25 +1,34 @@
 package twilightforest.client.listeners;
 
+import net.fabricmc.api.EnvType;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.player.Player;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import tamaized.beanification.connector.fabric.RequiresEnvironment;
 import twilightforest.TFCommon;
 import twilightforest.client.LockedBiomeToast;
 import twilightforest.util.Restriction;
 
 import java.util.Optional;
 
-public final class LockedBiomeToastEventListeners {
+@RequiresEnvironment(EnvType.CLIENT)
+@Component
+public class LockedBiomeToastEventListeners {
 	private static boolean shownToast = false;
 	private static int timeUntilToast = 60;
 	private static boolean progressionEnforced = true;
 
-	public static void init() {
-		ClientTickEvents.END_CLIENT_TICK.register(_ -> LockedBiomeToastEventListeners.tickLockedToastLogic());
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ClientTickEvents.END_CLIENT_TICK.register(_ -> this.tickLockedToastLogic());
 	}
 
-	public static void tickLockedToastLogic() {
+	private void tickLockedToastLogic() {
 		Player player = Minecraft.getInstance().player;
 		if (player == null || !(player.level() instanceof ClientLevel level))
 			return;

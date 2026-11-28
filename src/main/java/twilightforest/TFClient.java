@@ -149,12 +149,6 @@ public final class TFClient implements ClientModInitializer {
 		MapDataManager.init();
 		MultipartRenderDispatcher.init();
 		FoliageColorHandler.init();
-		FogEventListeners.init();
-		LockedBiomeToastEventListeners.init();
-		CloudEventListeners.init();
-		OverlayEventListeners.init();
-		TravellersClientEventListeners.init();
-		ClientGameEventListeners.init();
 	}
 
 	@SuppressWarnings("Convert2Lambda")
