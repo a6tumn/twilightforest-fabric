@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gamerule.v1.GameRuleEvents;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.core.BlockPos;
@@ -37,6 +38,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
 import twilightforest.TFCommon;
 import twilightforest.block.TFPortalBlock;
 import twilightforest.init.TFAdvancements;
@@ -59,21 +62,25 @@ import java.util.*;
 /**
  * A class to store events relating to progression
  */
-public final class ProgressionEventListeners {
-	public static void init() {
-		GameRuleEvents.changeCallback(TFGameRules.ENFORCED_PROGRESSION_RULE).register(ProgressionEventListeners::gameRuleChanged);
-		BlockEvents.BREAK_BLOCK.register(ProgressionEventListeners::preventLockedAreaBlockBreaking);
-		PlayerEvents.RIGHT_CLICK_BLOCK.register(ProgressionEventListeners::preventLockedAreaBlockPlacing);
-		PlayerEvents.RIGHT_CLICK_BLOCK.register(ProgressionEventListeners::preventLockedAreaBlockInteracting);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, _) -> ProgressionEventListeners.preventLockedAreaEntityDamage(entity, source));
-		TickEvents.PLAYER_TICK_POST.register(ProgressionEventListeners::performProtectionAndPortalChecks);
-		ServerPlayerEvents.JOIN.register(ProgressionEventListeners::syncProgressionGameRuleStatus);
+@Component
+public class ProgressionEventListeners {
+
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		GameRuleEvents.changeCallback(TFGameRules.ENFORCED_PROGRESSION_RULE).register(this::gameRuleChanged);
+		BlockEvents.BREAK_BLOCK.register(this::preventLockedAreaBlockBreaking);
+		PlayerEvents.RIGHT_CLICK_BLOCK.register(this::preventLockedAreaBlockPlacing);
+		PlayerEvents.RIGHT_CLICK_BLOCK.register(this::preventLockedAreaBlockInteracting);
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, _) -> this.preventLockedAreaEntityDamage(entity, source));
+		TickEvents.PLAYER_TICK_POST.register(this::performProtectionAndPortalChecks);
+		ServerPlayerEvents.JOIN.register(this::syncProgressionGameRuleStatus);
 	}
 
 	/**
 	 * Notify all players' clients of gamerule change if progression is the change.
 	 */
-	public static void gameRuleChanged(Boolean progressionEnforced, MinecraftServer server) {
+	private void gameRuleChanged(Boolean progressionEnforced, MinecraftServer server) {
 		for (ServerPlayer player : PlayerLookup.all(server)) {
 			ServerPlayNetworking.send(player, new EnforceProgressionStatusPacket(progressionEnforced));
 		}
@@ -82,7 +89,7 @@ public final class ProgressionEventListeners {
 	/**
 	 * Check if the player is trying to break a block in a structure that's considered unbreakable for progression reasons
 	 */
-	public static void preventLockedAreaBlockBreaking(BreakBlockEvent event) {
+	private void preventLockedAreaBlockBreaking(BreakBlockEvent event) {
 		if (!(event.getLevel() instanceof ServerLevel level) || event.isCanceled()) return;
 
 		BlockPos pos = event.getPos();
@@ -95,7 +102,7 @@ public final class ProgressionEventListeners {
 	/**
 	 * Check if the player is trying to place a block in a structure that's considered inaccessible for progression reasons
 	 */
-	public static void preventLockedAreaBlockPlacing(PlayerInteractEvent.RightClickBlock event) {
+	private void preventLockedAreaBlockPlacing(PlayerInteractEvent.RightClickBlock event) {
 		if (!(event.getLevel() instanceof ServerLevel level) || event.isCanceled()) return;
 
 		BlockPos pos = event.getPos();
@@ -108,7 +115,7 @@ public final class ProgressionEventListeners {
 	/**
 	 * Stop the player from interacting with blocks that could produce treasure or open doors in a protected area
 	 */
-	public static void preventLockedAreaBlockInteracting(PlayerInteractEvent.RightClickBlock event) {
+	private void preventLockedAreaBlockInteracting(PlayerInteractEvent.RightClickBlock event) {
 		Player player = event.getEntity();
 		Level level = player.level();
 
@@ -121,7 +128,7 @@ public final class ProgressionEventListeners {
 	 * Return if the area at the coordinates is considered protected for that player.
 	 * Currently, if we return true, we also send the area protection packet here.
 	 */
-	public static boolean isAreaProtected(ServerLevel level, Player player, BlockPos pos) {
+	private boolean isAreaProtected(ServerLevel level, Player player, BlockPos pos) {
 		if (player.getAbilities().instabuild || player.isSpectator() ||
 			!LandmarkUtil.isProgressionEnforced(level) || player instanceof FakePlayer) {
 			return false;
@@ -151,7 +158,7 @@ public final class ProgressionEventListeners {
 		return false;
 	}
 
-	public static boolean preventLockedAreaEntityDamage(LivingEntity entity, DamageSource source) {
+	private boolean preventLockedAreaEntityDamage(LivingEntity entity, DamageSource source) {
 		// cancel attacks in protected areas
 		if (entity.level() instanceof ServerLevel serverLevel && entity instanceof Enemy && source.getEntity() instanceof Player && !entity.is(TFEntityTypeTags.PROGRESSION_LOCK_VULNERABLE)
 			&& isAreaProtected(serverLevel, (Player) source.getEntity(), new BlockPos(entity.blockPosition()))) {
@@ -180,7 +187,7 @@ public final class ProgressionEventListeners {
 		}).orElse(false);
 	}
 
-	public static void performProtectionAndPortalChecks(PlayerTickEvent.Post event) {
+	private void performProtectionAndPortalChecks(PlayerTickEvent.Post event) {
 		Player eventPlayer = event.getEntity();
 
 		if (!(eventPlayer instanceof ServerPlayer player)) return;
@@ -293,7 +300,7 @@ public final class ProgressionEventListeners {
 	/**
 	 * TFWeatherRenderer.progressionEnforced defaults to true on the client, so it's up to the server (via this listener) to notify true status when the player logs in
 	 */
-	public static void syncProgressionGameRuleStatus(ServerPlayer player) {
+	private void syncProgressionGameRuleStatus(ServerPlayer player) {
         boolean progressionEnforced = ServerLifecycleHooks.getCurrentServer().getGameRules().get(TFGameRules.ENFORCED_PROGRESSION_RULE);
 		ServerPlayNetworking.send(player, new EnforceProgressionStatusPacket(progressionEnforced));
 	}

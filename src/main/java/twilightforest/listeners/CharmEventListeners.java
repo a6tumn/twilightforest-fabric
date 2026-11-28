@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -27,6 +28,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.FluidState;
+import tamaized.beanification.PostConstruct;
 import twilightforest.TFCommon;
 import twilightforest.block.KeepsakeCasketBlock;
 import twilightforest.block.entity.SkullChestBlockEntity;
@@ -40,7 +42,8 @@ import twilightforest.util.TFItemStackUtils;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class CharmEventListeners {
+@tamaized.beanification.Component
+public class CharmEventListeners {
 	public static final String CASKET_DAMAGE_TAG = "CasketDamage";
 	public static final String CONSUMED_CHARM_TAG = "CharmStack";
 
@@ -52,15 +55,17 @@ public final class CharmEventListeners {
 		Inventory.SLOT_OFFHAND
 	};
 
-	public static void init() {
-		ServerLivingEntityEvents.ALLOW_DEATH.register(CharmEventListeners::applyCharmOfLife);
-		ServerLivingEntityEvents.ALLOW_DEATH.register(CharmEventListeners::applyKeepingAndCasket);
-		ServerPlayerEvents.AFTER_RESPAWN.register(CharmEventListeners::returnItemsOnRespawn);
-		ServerPlayerEvents.COPY_FROM.register(CharmEventListeners::copyPlayerData);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ServerLivingEntityEvents.ALLOW_DEATH.register(this::applyCharmOfLife);
+		ServerLivingEntityEvents.ALLOW_DEATH.register(this::applyKeepingAndCasket);
+		ServerPlayerEvents.AFTER_RESPAWN.register(this::returnItemsOnRespawn);
+		ServerPlayerEvents.COPY_FROM.register(this::copyPlayerData);
 	}
 
 	// Check for charm of life first to stop a player from dying
-	public static boolean applyCharmOfLife(LivingEntity entity, DamageSource damageSource, float damageAmount) {
+	private boolean applyCharmOfLife(LivingEntity entity, DamageSource damageSource, float damageAmount) {
 		// Ensure our player is real and in survival before attempting anything
 		if (entity.level().isClientSide() || !(entity instanceof Player player) || entity instanceof FakePlayer ||
 			player.isCreative() || player.isSpectator()) return true;
@@ -69,7 +74,7 @@ public final class CharmEventListeners {
 	}
 
 	// Then check if the player should keep any items through death
-	public static boolean applyKeepingAndCasket(LivingEntity entity, DamageSource damageSource, float damageAmount) {
+	private boolean applyKeepingAndCasket(LivingEntity entity, DamageSource damageSource, float damageAmount) {
 		// Ensure our player is real and in survival before attempting anything
 		if (entity.level().isClientSide() || !(entity instanceof Player player) || entity instanceof FakePlayer ||
 			player.isCreative() || player.isSpectator()) return true;
@@ -85,7 +90,7 @@ public final class CharmEventListeners {
 		return true;
 	}
 
-	private static void copyPlayerData(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean alive) {
+	private void copyPlayerData(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean alive) {
 		if (!alive) {
 			if (oldPlayer.hasAttached(TFDataAttachments.CHARM_INVENTORY)) {
 				newPlayer.setAttached(
@@ -103,7 +108,7 @@ public final class CharmEventListeners {
 		}
 	}
 
-	public static void returnItemsOnRespawn(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean alive) {
+	private void returnItemsOnRespawn(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean alive) {
 		if (!alive) {
 			returnStoredItems(newPlayer);
 		}

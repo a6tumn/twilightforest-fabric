@@ -1,7 +1,6 @@
 package twilightforest.block;
 
 import com.mojang.serialization.MapCodec;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.transfer.v1.item.ContainerStorage;
@@ -38,14 +37,6 @@ import java.util.Map;
 public class SortLogCoreBlock extends SpecialMagicLogBlock {
 
 	private static final MapCodec<SpecialMagicLogBlock> CODEC = simpleCodec(SortLogCoreBlock::new);
-
-	public static void init() {
-		ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((blockEntity, level) -> {
-			BlockCapabilityDirectionalCache<Storage<ItemVariant>> cache = level.getAttached(TFDataAttachments.SORTING_CORE_CAPABILITY_CACHE);
-			if (cache != null)
-				cache.invalidate(blockEntity.getBlockPos());
-		});
-	}
 
 	public SortLogCoreBlock(Properties properties) {
 		super(properties);

@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.effect.ServerMobEffectEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalEntityTypeTags;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -35,6 +36,9 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import twilightforest.TFCommon;
 import twilightforest.block.GiantBlock;
 import twilightforest.components.entity.GiantPickaxeMiningAttachment;
 import twilightforest.tags.TFBlockTags;
@@ -44,17 +48,21 @@ import twilightforest.item.*;
 
 import java.util.List;
 
-public final class ToolEventListeners {
-	public static void init() {
-		EntityEvents.PROJECTILE_IMPACT.register(ToolEventListeners::onEnderBowHit);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, _) -> ToolEventListeners.fieryToolSetFire(entity, source));
-		BlockEvents.BREAK_BLOCK.register(ToolEventListeners::damageNonMazebreakerToolsMore);
-		ServerMobEffectEvents.ALLOW_ADD.register((effectInstance, entity, _) -> ToolEventListeners.preventFatigueWithPocketWatch(effectInstance, entity));
-		BlockEvents.BREAK_BLOCK.register(ToolEventListeners::handleGiantPickaxeMining);
-		CommonLifecycleEvents.TAGS_LOADED.register((_, _) -> ToolEventListeners.refreshOreMagnetCache());
+@Component
+public class ToolEventListeners {
+
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		EntityEvents.PROJECTILE_IMPACT.register(this::onEnderBowHit);
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, _) -> this.fieryToolSetFire(entity, source));
+		BlockEvents.BREAK_BLOCK.register(this::damageNonMazebreakerToolsMore);
+		ServerMobEffectEvents.ALLOW_ADD.register((effectInstance, entity, _) -> this.preventFatigueWithPocketWatch(effectInstance, entity));
+		BlockEvents.BREAK_BLOCK.register(this::handleGiantPickaxeMining);
+		CommonLifecycleEvents.TAGS_LOADED.register((_, _) -> this.refreshOreMagnetCache());
 	}
 
-	public static void onEnderBowHit(ProjectileImpactEvent evt) {
+	private void onEnderBowHit(ProjectileImpactEvent evt) {
 		Projectile arrow = evt.getProjectile();
 		if (arrow.getOwner() instanceof Player player
 			&& evt.getRayTraceResult() instanceof EntityHitResult result
@@ -89,14 +97,14 @@ public final class ToolEventListeners {
 		}
 	}
 
-	public static boolean fieryToolSetFire(LivingEntity entity, DamageSource source) {
+	private boolean fieryToolSetFire(LivingEntity entity, DamageSource source) {
 		if (source.getEntity() instanceof LivingEntity living && (living.getMainHandItem().is(TFItems.FIERY_SWORD) || living.getMainHandItem().is(TFItems.FIERY_PICKAXE)) && !entity.fireImmune()) {
 			entity.igniteForSeconds(1);
 		}
 		return true;
 	}
 
-	public static void damageNonMazebreakerToolsMore(BreakBlockEvent event) {
+	private void damageNonMazebreakerToolsMore(BreakBlockEvent event) {
 		ItemStack stack = event.getPlayer().getMainHandItem();
 		if (event.getState().is(TFBlockTags.MAZEBREAKER_ACCELERATED)) {
 			if (stack.isDamageableItem() && !(stack.getItem() instanceof MazebreakerPickItem)) {
@@ -105,11 +113,11 @@ public final class ToolEventListeners {
 		}
 	}
 
-	public static boolean preventFatigueWithPocketWatch(MobEffectInstance effectInstance, LivingEntity entity) {
+	private boolean preventFatigueWithPocketWatch(MobEffectInstance effectInstance, LivingEntity entity) {
 		return !effectInstance.is(MobEffects.MINING_FATIGUE) || !entity.isHolding(TFItems.POCKET_WATCH);
 	}
 
-	public static void handleGiantPickaxeMining(BreakBlockEvent event) {
+	private void handleGiantPickaxeMining(BreakBlockEvent event) {
 		BlockPos pos = event.getPos();
 		BlockState state = event.getState();
 
@@ -164,7 +172,7 @@ public final class ToolEventListeners {
 		return attachment.getMining() == player.level().getGameTime() && !attachment.getBreaking();
 	}
 
-	public static void refreshOreMagnetCache() {
+	private void refreshOreMagnetCache() {
 		OreMagnetItem.MAGNET_ORE_TO_BLOCK_REPLACEMENTS.clear();
 		OreMagnetItem.TREE_ORE_TO_BLOCK_REPLACEMENTS.clear();
 

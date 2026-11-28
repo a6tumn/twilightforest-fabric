@@ -2,10 +2,14 @@ package twilightforest.listeners;
 
 import carminite.events.api.PlayerEvents;
 import carminite.events.neoforge.PlayerEvent;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
+import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,34 +28,46 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LayeredCauldronBlock;
 import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import twilightforest.TFCommon;
 import twilightforest.entity.monster.DeathTome;
 import twilightforest.entity.passive.Bighorn;
 import twilightforest.entity.passive.DwarfRabbit;
 import twilightforest.entity.passive.Squirrel;
 import twilightforest.entity.passive.TinyBird;
-import twilightforest.init.TFBlocks;
-import twilightforest.init.TFDataComponents;
-import twilightforest.init.TFEntities;
-import twilightforest.init.TFItems;
+import twilightforest.init.*;
 import twilightforest.network.CreateMovingCicadaSoundPacket;
 import twilightforest.util.ArmorUtil;
+import twilightforest.util.BlockCapabilityDirectionalCache;
 
-public final class MiscEventListeners {
+@Component
+public class MiscEventListeners {
 	private static final ArmorUtil armorUtil = ArmorUtil.INSTANCE;
 
-	public static void init() {
-		ServerEntityEvents.ENTITY_LOAD.register((entity, _) -> MiscEventListeners.addPrey(entity));
-		ServerEntityEvents.EQUIPMENT_CHANGE.register((livingEntity, equipmentSlot, _, currentStack) -> MiscEventListeners.updateCicadaSoundsOnHead(livingEntity, equipmentSlot, currentStack));
-		UseBlockCallback.EVENT.register(MiscEventListeners::addTomesToLecterns);
-		UseBlockCallback.EVENT.register(MiscEventListeners::washOffCloth);
-		PlayerEvents.ITEM_CRAFTED.register(MiscEventListeners::playQueenRefillSound);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ServerEntityEvents.ENTITY_LOAD.register((entity, _) -> this.addPrey(entity));
+		ServerEntityEvents.EQUIPMENT_CHANGE.register((livingEntity, equipmentSlot, _, currentStack) -> this.updateCicadaSoundsOnHead(livingEntity, equipmentSlot, currentStack));
+		UseBlockCallback.EVENT.register(this::addTomesToLecterns);
+		UseBlockCallback.EVENT.register(this::washOffCloth);
+		PlayerEvents.ITEM_CRAFTED.register(this::playQueenRefillSound);
+		ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register(this::clearSortingCoreCache);
 	}
 
-	public static void addPrey(Entity entity) {
+	private void clearSortingCoreCache(BlockEntity blockEntity, ServerLevel serverLevel) {
+		BlockCapabilityDirectionalCache<Storage<ItemVariant>> cache = serverLevel.getAttached(TFDataAttachments.SORTING_CORE_CAPABILITY_CACHE);
+		if (cache != null)
+			cache.invalidate(blockEntity.getBlockPos());
+	}
+
+	private void addPrey(Entity entity) {
 		if (entity instanceof Mob mob) {
 			EntityType<?> type = mob.getType();
 			if (type == EntityTypes.CAT) {
@@ -73,13 +89,13 @@ public final class MiscEventListeners {
 		}
 	}
 
-	public static void playQueenRefillSound(PlayerEvent.ItemCraftedEvent event) {
+	private void playQueenRefillSound(PlayerEvent.ItemCraftedEvent event) {
 		if (event.getCrafting().is(TFItems.MOONWORM_QUEEN)) {
 			event.getEntity().level().playLocalSound(event.getEntity().blockPosition(), SoundEvents.CAMEL_EAT, SoundSource.PLAYERS, 0.75F, 1.5F + (event.getEntity().getRandom().nextFloat() * 0.25F), false);
 		}
 	}
 
-	public static void updateCicadaSoundsOnHead(LivingEntity livingEntity, EquipmentSlot equipmentSlot, ItemStack currentStack) {
+	private void updateCicadaSoundsOnHead(LivingEntity livingEntity, EquipmentSlot equipmentSlot, ItemStack currentStack) {
 		// from what I can see, vanilla doesn't have a hook for this in the item class. So this will have to do.
 		// we only have to check equipping, when its unequipped the sound instance handles the rest
 
@@ -94,7 +110,7 @@ public final class MiscEventListeners {
 		}
 	}
 
-	public static InteractionResult addTomesToLecterns(Player player, Level level, InteractionHand hand, BlockHitResult hitResult) {
+	private InteractionResult addTomesToLecterns(Player player, Level level, InteractionHand hand, BlockHitResult hitResult) {
 		if (player.isSpectator()) {
 			return InteractionResult.PASS;
 		}
@@ -125,7 +141,7 @@ public final class MiscEventListeners {
 		return InteractionResult.PASS;
 	}
 
-	public static InteractionResult washOffCloth(Player player, Level level, InteractionHand hand, BlockHitResult hitResult) {
+	private InteractionResult washOffCloth(Player player, Level level, InteractionHand hand, BlockHitResult hitResult) {
 		if (player.isSpectator()) {
 			return InteractionResult.PASS;
 		}

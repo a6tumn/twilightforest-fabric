@@ -47,6 +47,7 @@ import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
+import tamaized.beanification.PostConstruct;
 import twilightforest.TFCommon;
 import twilightforest.advancements.DrinkFromFlaskTrigger;
 import twilightforest.block.*;
@@ -77,32 +78,35 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-public final class EntityEventListeners {
+@tamaized.beanification.Component
+public class EntityEventListeners {
 	private static final boolean SHIELD_PARRY_MOD_LOADED = FabricLoader.getInstance().isModLoaded("parry");
 
-	public static void init() {
-		LivingEvents.LIVING_DEATH.register(EntityEventListeners::ominousFireConversion);
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(EntityEventListeners::zombifiedPlayerAttacks);
-		PlayerEvents.ADVANCEMENT_EARNED.register(EntityEventListeners::alertPlayerCastleIsWIP);
-		PlayerEvents.RIGHT_CLICK_BLOCK.register(EntityEventListeners::attachLeadToWroughtFence);
-		PlayerEvents.LEFT_CLICK_EMPTY.register(EntityEventListeners::wipeOreMeterOnLeftClick);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(EntityEventListeners::entityHurts);
-		BlockEvents.BREAK_BLOCK.register(EntityEventListeners::onCasketBreak);
-		EntityEvents.PROJECTILE_IMPACT.register(EntityEventListeners::onParryProjectile);
-		PlayerEvents.RIGHT_CLICK_BLOCK.register(EntityEventListeners::createSkullCandle);
-		LivingEvents.LIVING_JUMP.register(EntityEventListeners::addCloudJumpParticles);
-		LevelEvents.POTENTIAL_SPAWNS.register(EntityEventListeners::structureSpecialSpawns);
-		PlayerEvents.ATTACK_ENTITY.register(EntityEventListeners::removeCastleTextIfAttacked);
-		ServerLivingEntityEvents.AFTER_DAMAGE.register(EntityEventListeners::addQualifiedGroupPlayerIfNeeded);
-		LivingEvents.LIVING_DEATH.register(EntityEventListeners::grantGroupAdvancementIfNeeded);
-		LevelEvents.DETONATE.register(EntityEventListeners::lichBombsDontBlowUpItems);
-		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, _) -> EntityEventListeners.handleQuestSyncing(player));
-		PlayerEvents.ADVANCEMENT_EARNED.register(EntityEventListeners::resetFlaskLogic);
-		EntityEvents.JOIN_LEVEL.register(EntityEventListeners::handleLeashPathingOverrides);
-		EntityEvents.JOIN_LEVEL.register(EntityEventListeners::stopEndermenFromGrabbingBlocksInTF);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		LivingEvents.LIVING_DEATH.register(this::ominousFireConversion);
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(this::zombifiedPlayerAttacks);
+		PlayerEvents.ADVANCEMENT_EARNED.register(this::alertPlayerCastleIsWIP);
+		PlayerEvents.RIGHT_CLICK_BLOCK.register(this::attachLeadToWroughtFence);
+		PlayerEvents.LEFT_CLICK_EMPTY.register(this::wipeOreMeterOnLeftClick);
+		ServerLivingEntityEvents.AFTER_DAMAGE.register(this::entityHurts);
+		BlockEvents.BREAK_BLOCK.register(this::onCasketBreak);
+		EntityEvents.PROJECTILE_IMPACT.register(this::onParryProjectile);
+		PlayerEvents.RIGHT_CLICK_BLOCK.register(this::createSkullCandle);
+		LivingEvents.LIVING_JUMP.register(this::addCloudJumpParticles);
+		LevelEvents.POTENTIAL_SPAWNS.register(this::structureSpecialSpawns);
+		PlayerEvents.ATTACK_ENTITY.register(this::removeCastleTextIfAttacked);
+		ServerLivingEntityEvents.AFTER_DAMAGE.register(this::addQualifiedGroupPlayerIfNeeded);
+		LivingEvents.LIVING_DEATH.register(this::grantGroupAdvancementIfNeeded);
+		LevelEvents.DETONATE.register(this::lichBombsDontBlowUpItems);
+		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register((player, _) -> this.handleQuestSyncing(player));
+		PlayerEvents.ADVANCEMENT_EARNED.register(this::resetFlaskLogic);
+		EntityEvents.JOIN_LEVEL.register(this::handleLeashPathingOverrides);
+		EntityEvents.JOIN_LEVEL.register(this::stopEndermenFromGrabbingBlocksInTF);
 	}
 
-	public static void ominousFireConversion(LivingDeathEvent event) {
+	private void ominousFireConversion(LivingDeathEvent event) {
 		if (!event.isCanceled() && event.getSource().is(TFDamageTypes.OMINOUS_FIRE)) {
 			if (event.getEntity() instanceof ServerPlayer player) {
 				Zombie zombie = EntityTypes.ZOMBIE.create(player.level(), EntitySpawnReason.CONVERSION);
@@ -124,7 +128,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static boolean zombifiedPlayerAttacks(LivingEntity entity, DamageSource source, float amount) {
+	private boolean zombifiedPlayerAttacks(LivingEntity entity, DamageSource source, float amount) {
 		if (!(source instanceof OminousFireDamageSource) && source.getEntity() instanceof Zombie zombie && zombie.hasAttached(TFDataAttachments.ZOMBIFIED_PLAYER)) {
 			entity.hurt(new OminousFireDamageSource(source), amount);
 			return false;
@@ -132,13 +136,13 @@ public final class EntityEventListeners {
 		return true;
 	}
 
-	public static void alertPlayerCastleIsWIP(AdvancementEvent.AdvancementEarnEvent event) {
+	private void alertPlayerCastleIsWIP(AdvancementEvent.AdvancementEarnEvent event) {
 		if (event.getAdvancement().id().equals(TFCommon.prefix("progression_end"))) {
 			event.getEntity().sendSystemMessage(Component.translatable("gui.twilightforest.progression_end.message", Component.translatable("gui.twilightforest.progression_end.discord").withStyle(style -> style.withColor(ChatFormatting.BLUE).applyFormat(ChatFormatting.UNDERLINE).withClickEvent(new ClickEvent.OpenUrl(URI.create("https://discord.experiment115.com/"))))));
 		}
 	}
 
-	public static void attachLeadToWroughtFence(PlayerInteractEvent.RightClickBlock event) {
+	private void attachLeadToWroughtFence(PlayerInteractEvent.RightClickBlock event) {
 		Player player = event.getEntity();
 		ItemStack stack = player.getItemInHand(event.getHand());
 		if (stack.is(Items.LEAD)) {
@@ -154,7 +158,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void wipeOreMeterOnLeftClick(PlayerInteractEvent.LeftClickEmpty event) {
+	private void wipeOreMeterOnLeftClick(PlayerInteractEvent.LeftClickEmpty event) {
 		ItemStack item = event.getItemStack();
 		if (item.is(TFItems.ORE_METER) && (item.has(TFDataComponents.ORE_DATA) || item.has(TFDataComponents.ORE_FILTER))) {
 			ClientPlayNetworking.send(new WipeOreMeterPacket(event.getHand()));
@@ -164,7 +168,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void entityHurts(LivingEntity entity, DamageSource source, float baseDamageTaken, float damageTaken, boolean blocked) {
+	private void entityHurts(LivingEntity entity, DamageSource source, float baseDamageTaken, float damageTaken, boolean blocked) {
 		Entity trueSource = source.getEntity();
 
 		// fire react and chill aura
@@ -191,7 +195,7 @@ public final class EntityEventListeners {
 	}
 
 	//if our casket is owned by someone and that player isnt the one breaking it, stop them
-	public static void onCasketBreak(BreakBlockEvent event) {
+	private void onCasketBreak(BreakBlockEvent event) {
 		Player player = event.getPlayer();
 		if (event.getState().getBlock() instanceof SkullChestBlock) {
 			BlockEntity te = event.getLevel().getBlockEntity(event.getPos());
@@ -207,7 +211,7 @@ public final class EntityEventListeners {
 	}
 
 	// Parrying
-	public static void onParryProjectile(ProjectileImpactEvent event) {
+	private void onParryProjectile(ProjectileImpactEvent event) {
 		final Projectile projectile = event.getProjectile();
 
 		if (!projectile.level().isClientSide() && !SHIELD_PARRY_MOD_LOADED && (TFCommon.config().getParryNonTwilightAttacks() || projectile instanceof ITFProjectile)) {
@@ -229,7 +233,7 @@ public final class EntityEventListeners {
 	 */
 	// I wanted to make sure absolutely nothing broke, so I also check against the namespaces of the item to make sure theyre vanilla.
 	// Worst case some stupid mod adds their own stuff to the minecraft namespace and breaks this, then you can disable this via config.
-	public static void createSkullCandle(PlayerInteractEvent.RightClickBlock event) {
+	private void createSkullCandle(PlayerInteractEvent.RightClickBlock event) {
 		ItemStack stack = event.getItemStack();
 		Level level = event.getLevel();
 		BlockPos pos = event.getPos();
@@ -313,7 +317,7 @@ public final class EntityEventListeners {
 		return amount;
 	}
 
-	public static void addCloudJumpParticles(LivingEvent.LivingJumpEvent event) {
+	private void addCloudJumpParticles(LivingEvent.LivingJumpEvent event) {
 		LivingEntity living = event.getEntity();
 		if (living.level().isClientSide() && !living.isSpectator() && living.level().getBlockState(living.getOnPos()).getBlock() instanceof CloudBlock) {
 			for (int i = 0; i < 12; i++)
@@ -367,7 +371,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void structureSpecialSpawns(LevelEvent.PotentialSpawns event) {
+	private void structureSpecialSpawns(LevelEvent.PotentialSpawns event) {
 		if (!(event.getLevel() instanceof ServerLevel serverLevel))
 			return;
 
@@ -386,7 +390,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void removeCastleTextIfAttacked(AttackEntityEvent event) {
+	private void removeCastleTextIfAttacked(AttackEntityEvent event) {
 		// For clearing our Display text entities at the Final Castle Gazebo, there's no other way to remove them otherwise
 		// The tag distinguishes our Interaction entities from other Mods' utilization
 		if (event.getTarget().level() instanceof ServerLevel level && event.getTarget() instanceof Interaction interaction && interaction.entityTags().contains(FinalCastleBossGazeboComponent.INTERACTION_TAG)) {
@@ -396,7 +400,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void addQualifiedGroupPlayerIfNeeded(LivingEntity entity, DamageSource source, float baseDamageTaken, float damageTaken, boolean blocked) {
+	private void addQualifiedGroupPlayerIfNeeded(LivingEntity entity, DamageSource source, float baseDamageTaken, float damageTaken, boolean blocked) {
 		if (entity.is(TFEntityTypeTags.MULTIPLAYER_INCLUSIVE_ENTITIES)) {
 			MultiplayerInclusivityAttachment data = entity.getAttachedOrCreate(TFDataAttachments.MULTIPLAYER_FIGHT);
 			if (source.getEntity() != null) {
@@ -405,23 +409,23 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void grantGroupAdvancementIfNeeded(LivingDeathEvent event) {
+	private void grantGroupAdvancementIfNeeded(LivingDeathEvent event) {
 		if (!event.isCanceled() && event.getEntity().hasAttached(TFDataAttachments.MULTIPLAYER_FIGHT)) {
 			event.getEntity().getAttachedOrCreate(TFDataAttachments.MULTIPLAYER_FIGHT).grantGroupAdvancement(event.getEntity());
 		}
 	}
 
-	public static void lichBombsDontBlowUpItems(ExplosionEvent.Detonate event) {
+	private void lichBombsDontBlowUpItems(ExplosionEvent.Detonate event) {
 		if (event.getExplosion().getDirectSourceEntity() instanceof LichBomb) {
 			event.getAffectedEntities().removeIf(entity -> entity instanceof ItemEntity || entity instanceof LichBomb);
 		}
 	}
 
-	public static void handleQuestSyncing(ServerPlayer player) {
+	private void handleQuestSyncing(ServerPlayer player) {
 		ServerPlayNetworking.send(player, new SyncQuestsPacket(QuestingRamCurrentContext.INSTANCE.getContext()));
 	}
 
-	public static void resetFlaskLogic(AdvancementEvent.AdvancementEarnEvent event) {
+	private void resetFlaskLogic(AdvancementEvent.AdvancementEarnEvent event) {
 		for (var criteria : event.getAdvancement().value().criteria().entrySet()) {
 			if (criteria.getValue().trigger() instanceof DrinkFromFlaskTrigger) {
 				event.getEntity().getAttachedOrCreate(TFDataAttachments.FLASK_DOSES).resetDoses();
@@ -430,7 +434,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void handleLeashPathingOverrides(EntityJoinLevelEvent event) {
+	private void handleLeashPathingOverrides(EntityJoinLevelEvent event) {
 		if (!(event.getEntity() instanceof PathfinderMob mob && mob.hasAttached(TFDataAttachments.LEASH_PATHFINDER_OVERRIDE))) {
 			return;
 		}
@@ -440,7 +444,7 @@ public final class EntityEventListeners {
 		}
 	}
 
-	public static void stopEndermenFromGrabbingBlocksInTF(EntityJoinLevelEvent event) {
+	private void stopEndermenFromGrabbingBlocksInTF(EntityJoinLevelEvent event) {
 		if (event.getEntity() instanceof EnderMan enderMan) {
 			enderMan.goalSelector.getAvailableGoals().stream()
 				.filter(g -> g.getGoal() instanceof EnderMan.EndermanTakeBlockGoal)

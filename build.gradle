@@ -3,8 +3,18 @@ import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
 buildscript {
+	repositories {
+		mavenLocal()
+		maven {
+			name 'Beanification'
+			url 'https://maven.tamaized.com/releases/'
+			content {
+				includeGroup("tamaized")
+			}
+		}
+	}
 	dependencies {
-		classpath files("beanification/build/libs/beanification-fabric-connector-0.20.1-gradle.jar")
+		classpath "tamaized:beanification-fabric-connector:${loader_version}:gradle"
 	}
 }
 
@@ -16,6 +26,14 @@ plugins {
 
 apply plugin: 'tamaized.beanification'
 
+repositories {
+	gradlePluginPortal()
+}
+
+dependencies {
+	compileOnly "com.gradleup.shadow:shadow-gradle-plugin:${shadowjar_version}"
+}
+
 wrapper {
 	gradleVersion = '9.9.1'
 	distributionType = Wrapper.DistributionType.BIN
@@ -25,13 +43,6 @@ configurations {
 	shade
 }
 
-configurations {
-	shadowRuntimeElements {
-		canBeConsumed = true
-		canBeResolved = false
-	}
-}
-
 shadowJar {
 	mustRunAfter jar
 	archiveClassifier.set('universal')
@@ -39,10 +50,6 @@ shadowJar {
 	relocate(new SimpleRelocator('tamaized', 'twilightforest')) {
 		exclude 'twilightforest.**'
 	}
-}
-
-artifacts {
-	add('shadowRuntimeElements', tasks.named('shadowJar'))
 }
 
 def secrets = new Properties()
@@ -91,6 +98,12 @@ loom {
 	interfaceInjection {
 		enableDependencyInterfaceInjection = true
 	}
+
+	mods {
+		"${mod_id}" {
+			sourceSet sourceSets.main
+		}
+	}
 }
 
 fabricApi {
@@ -109,9 +122,10 @@ repositories {
 	maven { url = "https://api.modrinth.com/maven" } // Jade
 }
 
+
 dependencies {
 	// Beanification
-	def beanification = project(path: ':beanification', configuration: 'shadowRuntimeElements')
+	def beanification = "tamaized:beanification-fabric-connector:${loader_version}"
 	implementation beanification
 	shade beanification
 
@@ -185,20 +199,42 @@ tasks.register('sourceJar', Jar) {
 	archiveClassifier = 'sources'
 }
 
-def mavenUser = System.getenv("MAVEN_USER") ?: secrets.getProperty("maven_username")
-def mavenToken = System.getenv("MAVEN_PASS") ?: secrets.getProperty("maven_password")
+def mavenUser = System.getenv("MAVEN_USER")?: secrets.getProperty("maven_username")
+def mavenToken = System.getenv("MAVEN_PASS")?: secrets.getProperty("maven_password")
 
 publishing {
 	publications {
 		create('mavenJava', MavenPublication) {
-			artifact jar
-			artifact sourceJar
+			afterEvaluate {
+				artifact this.project.jar
+				artifact this.project.sourceJar
+			}
+			groupId 'team-twilight'
+			artifactId this.project.mod_id
 
-			groupId = 'team-twilight'
-			artifactId = project.mod_id
+			def depsProvider = this.project.provider {
+				[
+					beanification_version: this.project.beanification_version
+				]
+			}
+
+			pom.withXml {
+				def dependenciesNode = asNode().appendNode('dependencies')
+
+				def addDep = { String group, String name, String version ->
+					def depNode = dependenciesNode.appendNode('dependency')
+					depNode.appendNode('groupId', group)
+					depNode.appendNode('artifactId', name)
+					depNode.appendNode('version', version)
+					depNode.appendNode('scope', 'compile')
+				}
+
+				def deps = depsProvider.get()
+
+				addDep('tamaized', 'beanification-fml-connector', deps.beanification_version)
+			}
 		}
 	}
-
 	repositories {
 		maven {
 			url "https://maven.tamaized.com/releases"

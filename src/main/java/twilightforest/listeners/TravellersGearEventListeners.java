@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Holder;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentType;
@@ -35,6 +36,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import twilightforest.TFCommon;
 import twilightforest.components.entity.SlimySolesAttachment;
 import twilightforest.init.*;
 import twilightforest.init.custom.TravellersModifiersManager;
@@ -51,31 +55,34 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
-public final class TravellersGearEventListeners {
+@Component
+public class TravellersGearEventListeners {
 	private static final List<AttachmentType<?>> ATTACHMENTS_TO_PRESERVE_ON_DEATH = List.of(
 		TFDataAttachments.TRAVELLERS_GOGGLES_RED_THREAD_VISION
 	);
 
-	public static void init() {
-		EntityEvents.PROJECTILE_IMPACT.register(TravellersGearEventListeners::magnetizeArrows);
-		EntityEvents.PROJECTILE_IMPACT.register(TravellersGearEventListeners::performPerfectDodge);
-		LivingEvents.LIVING_FALL.register(TravellersGearEventListeners::reduceSlimySolesFallDamage);
-		LivingEvents.LIVING_JUMP.register(TravellersGearEventListeners::cancelSlimySolesJump);
-		LevelEvents.ITEM_ATTRIBUTE_MODIFIERS.register(TravellersGearEventListeners::activateAndDeactivateTravellersModifiers);
-		TickEvents.PLAYER_TICK_PRE.register(TravellersGearEventListeners::tickMovementModifiers);
-		TickEvents.PLAYER_TICK_POST.register(TravellersGearEventListeners::performStealth);
-		TickEvents.PLAYER_TICK_PRE.register(TravellersGearEventListeners::disableHighStepWhileSneaking);
-		TickEvents.ENTITY_TICK_POST.register(TravellersGearEventListeners::updateOtherModifiers);
-		LivingEvents.ARMOR_HURT.register(TravellersGearEventListeners::stopDamagingTravellersGear);
-		LivingEvents.ARMOR_HURT.register(TravellersGearEventListeners::setLastDamageArmorTime);
-		WorkstationEvents.ANVIL_UPDATE.register(TravellersGearEventListeners::cancelCombiningTravellersGear);
-		WorkstationEvents.GRINDSTONE_PLACE.register(TravellersGearEventListeners::removeModifiersFromTravellersGear);
-		WorkstationEvents.GRINDSTONE_TAKE.register(TravellersGearEventListeners::extractItemsFromSwapHotbarModifier);
-		PlayerEvents.ITEM_CRAFTED.register(TravellersGearEventListeners::fireCraftingModifierTrigger);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		EntityEvents.PROJECTILE_IMPACT.register(this::magnetizeArrows);
+		EntityEvents.PROJECTILE_IMPACT.register(this::performPerfectDodge);
+		LivingEvents.LIVING_FALL.register(this::reduceSlimySolesFallDamage);
+		LivingEvents.LIVING_JUMP.register(this::cancelSlimySolesJump);
+		LevelEvents.ITEM_ATTRIBUTE_MODIFIERS.register(this::activateAndDeactivateTravellersModifiers);
+		TickEvents.PLAYER_TICK_PRE.register(this::tickMovementModifiers);
+		TickEvents.PLAYER_TICK_POST.register(this::performStealth);
+		TickEvents.PLAYER_TICK_PRE.register(this::disableHighStepWhileSneaking);
+		TickEvents.ENTITY_TICK_POST.register(this::updateOtherModifiers);
+		LivingEvents.ARMOR_HURT.register(this::stopDamagingTravellersGear);
+		LivingEvents.ARMOR_HURT.register(this::setLastDamageArmorTime);
+		WorkstationEvents.ANVIL_UPDATE.register(this::cancelCombiningTravellersGear);
+		WorkstationEvents.GRINDSTONE_PLACE.register(this::removeModifiersFromTravellersGear);
+		WorkstationEvents.GRINDSTONE_TAKE.register(this::extractItemsFromSwapHotbarModifier);
+		PlayerEvents.ITEM_CRAFTED.register(this::fireCraftingModifierTrigger);
 		ServerPlayerEvents.COPY_FROM.register(TravellersGearEventListeners::keepAttachmentsOnDeath);
 	}
 
-	public static void magnetizeArrows(ProjectileImpactEvent event) {
+	private void magnetizeArrows(ProjectileImpactEvent event) {
 		Projectile projectile = event.getProjectile();
 		Entity entity = projectile.getOwner();
 		if (!(entity instanceof LivingEntity livingEntity) || !event.getRayTraceResult().getType().equals(HitResult.Type.BLOCK) || projectile.tickCount >= 200)
@@ -98,7 +105,7 @@ public final class TravellersGearEventListeners {
 			projectile.discard();
 	}
 
-	public static void performPerfectDodge(ProjectileImpactEvent event) {
+	private void performPerfectDodge(ProjectileImpactEvent event) {
 		HitResult rayResult = event.getRayTraceResult();
 		if (!(rayResult instanceof EntityHitResult entityHitResult) || !(entityHitResult.getEntity() instanceof LivingEntity livingEntity))
 			return;
@@ -137,7 +144,7 @@ public final class TravellersGearEventListeners {
 		}
 	}
 
-	public static void reduceSlimySolesFallDamage(LivingFallEvent event) {
+	private void reduceSlimySolesFallDamage(LivingFallEvent event) {
 		LivingEntity livingEntity = event.getEntity();
 		ItemStack boots = livingEntity.getItemBySlot(EquipmentSlot.FEET);
 		Float coefficient = boots.get(TFDataComponents.SLIMY_SOLES_COEFFICIENT);
@@ -152,14 +159,14 @@ public final class TravellersGearEventListeners {
 	}
 
 	// [VanillaCopy]
-	private static double calculateFallDamage(LivingFallEvent event) {
+	private double calculateFallDamage(LivingFallEvent event) {
 		LivingEntity livingEntity = event.getEntity();
 		double safeFallDistance = livingEntity.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
 		double unsafeFallDistance = event.getDistance() - safeFallDistance;
 		return Mth.ceil(unsafeFallDistance * event.getDamageMultiplier() * livingEntity.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER));
 	}
 
-	public static void cancelSlimySolesJump(LivingEvent.LivingJumpEvent event) {
+	private void cancelSlimySolesJump(LivingEvent.LivingJumpEvent event) {
 		LivingEntity livingEntity = event.getEntity();
 		SlimySolesAttachment slimySolesAttachment = livingEntity.getAttachedOrCreate(TFDataAttachments.SLIMY_SOLES_BOUNCE_INFO);
 		slimySolesAttachment.bounceVelocity = 0;
@@ -167,7 +174,7 @@ public final class TravellersGearEventListeners {
 		livingEntity.setAttached(TFDataAttachments.SLIMY_SOLES_BOUNCE_INFO, slimySolesAttachment);
 	}
 
-	public static void tickMovementModifiers(PlayerTickEvent.Pre event) {
+	private void tickMovementModifiers(PlayerTickEvent.Pre event) {
 		Player player = event.getEntity();
 		Boolean hasDoubleJump = null;
 		if (!TravellersModifiersManager.isModifierActive(player, TravellersModifiersManager.DOUBLE_JUMP_MODIFIER))
@@ -207,13 +214,13 @@ public final class TravellersGearEventListeners {
 		TravellersGearLogic.travellersWingsSidestepCooldownSound(player);
 	}
 
-	public static void performStealth(PlayerTickEvent.Post event) {
+	private void performStealth(PlayerTickEvent.Post event) {
 		if (!event.getEntity().level().isClientSide()) {
 			TravellersGearLogic.travellersStealth(event.getEntity(), player1 -> player1.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 2, 0, false, false, false)));
 		}
 	}
 
-	public static void disableHighStepWhileSneaking(PlayerTickEvent.Pre event) {
+	private void disableHighStepWhileSneaking(PlayerTickEvent.Pre event) {
 		Player player = event.getEntity();
 		if (!TravellersModifiersManager.isModifierActive(player, TravellersModifiersManager.STEP_UP_ABILITY))
 			return;
@@ -229,7 +236,7 @@ public final class TravellersGearEventListeners {
 			attribute.addPermanentModifier(TFAttributeModifiers.TRAVELLERS_HIGH_STEP);
 	}
 
-	public static void updateOtherModifiers(EntityTickEvent.Post event) {
+	private void updateOtherModifiers(EntityTickEvent.Post event) {
 		if (!(event.getEntity() instanceof LivingEntity livingEntity)) return;
 		TravellersGearLogic.travellersWingsGradualGlide(livingEntity);
 		TravellersGearLogic.travellersBootsUnrestrained(livingEntity);
@@ -244,7 +251,7 @@ public final class TravellersGearEventListeners {
 		TravellersGearLogic.travellersGogglesZoom(livingEntity);
 	}
 
-	public static void activateAndDeactivateTravellersModifiers(ItemAttributeModifierEvent event) {
+	private void activateAndDeactivateTravellersModifiers(ItemAttributeModifierEvent event) {
 		if (ServerLifecycleHooks.getCurrentServer() == null)
 			return;
 
@@ -270,7 +277,7 @@ public final class TravellersGearEventListeners {
 		}
 	}
 
-	public static void stopDamagingTravellersGear(ArmorHurtEvent event) {
+	private void stopDamagingTravellersGear(ArmorHurtEvent event) {
 		if (event.isCanceled())
 			return;
 
@@ -295,20 +302,19 @@ public final class TravellersGearEventListeners {
 		});
 	}
 
-	public static void setLastDamageArmorTime(ArmorHurtEvent event) {
+	private void setLastDamageArmorTime(ArmorHurtEvent event) {
 		if (Arrays.stream(EquipmentSlot.values()).noneMatch(slot -> event.getNewDamage(slot) > 0)) return;
 		LivingEntity entity = event.getEntity();
 		entity.setAttached(TFDataAttachments.LAST_DAMAGE_ARMOR_TIME, entity.level().getGameTime());
 	}
 
-
-	public static void cancelCombiningTravellersGear(AnvilUpdateEvent event) {
+	private void cancelCombiningTravellersGear(AnvilUpdateEvent event) {
 		if (event.getLeft().has(TFDataComponents.IS_TRAVELLERS_GEAR) && event.getRight().has(TFDataComponents.IS_TRAVELLERS_GEAR)) {
 			event.setCanceled(true);
 		}
 	}
 
-	public static void removeModifiersFromTravellersGear(GrindstoneEvent.OnPlaceItem event) {
+	private void removeModifiersFromTravellersGear(GrindstoneEvent.OnPlaceItem event) {
 		if (ServerLifecycleHooks.getCurrentServer() == null)
 			return;
 		RegistryAccess access = ServerLifecycleHooks.getCurrentServer().registryAccess();
@@ -334,7 +340,7 @@ public final class TravellersGearEventListeners {
 		event.setOutput(unmodifiedStack.copy());
 	}
 
-	public static void extractItemsFromSwapHotbarModifier(GrindstoneEvent.OnTakeItem event) {
+	private void extractItemsFromSwapHotbarModifier(GrindstoneEvent.OnTakeItem event) {
 		returnModifierItems(event,
 			TravellersModifiersManager.SWAP_HOTBAR_MODIFIER,
 			DataComponents.CONTAINER,
@@ -366,7 +372,7 @@ public final class TravellersGearEventListeners {
 		return travellersItemStacks.size() == 1 ? Optional.of(travellersItemStacks.getFirst()) : Optional.empty();
 	}
 
-	public static void fireCraftingModifierTrigger(PlayerEvent.ItemCraftedEvent event) {
+	private void fireCraftingModifierTrigger(PlayerEvent.ItemCraftedEvent event) {
 		if (event.getEntity() instanceof ServerPlayer player && event.getCrafting().has(TFDataComponents.IS_TRAVELLERS_GEAR)) {
 			ItemStack compareStack = ItemStack.EMPTY;
 			for (int i = 0; i < event.getInventory().getContainerSize(); i++) {

@@ -46,9 +46,9 @@ import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tamaized.beanification.connector.fabric.FabricBeanContextConnector;
 import twilightforest.block.ChiseledCanopyShelfBlock;
 import twilightforest.block.OminousCandleBlock;
-import twilightforest.block.SortLogCoreBlock;
 import twilightforest.block.entity.JarBlockEntity;
 import twilightforest.block.entity.TFChestBlockEntity;
 import twilightforest.command.TFCommand;
@@ -96,6 +96,8 @@ public final class TFCommon implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		FabricBeanContextConnector.init(ID);
+
 		if (FabricLoader.getInstance().isModLoaded("forgeconfigapiport")) {
 			FCAPCompat.setup();
 		}
@@ -142,8 +144,6 @@ public final class TFCommon implements ModInitializer {
 
 		TFRemapper.addRegistryAliases();
 
-		setupCommonEvents();
-
 		registerPackets();
 		registerDynamicRegistries();
 		registerBiomeSource();
@@ -164,19 +164,6 @@ public final class TFCommon implements ModInitializer {
 		registerCauldronInteractions();
 		registerItemStorage();
 		registerComponentTooltips();
-	}
-
-	private static void setupCommonEvents() {
-		LootEventListeners.init();
-		CharmEventListeners.init();
-		HostileMountEventListeners.init();
-		MiscEventListeners.init();
-		CapabilityEventListeners.init();
-		ToolEventListeners.init();
-		ProgressionEventListeners.init();
-		TravellersGearEventListeners.init();
-		EntityEventListeners.init();
-		SortLogCoreBlock.init();
 	}
 
 	private static void registerPackets() {

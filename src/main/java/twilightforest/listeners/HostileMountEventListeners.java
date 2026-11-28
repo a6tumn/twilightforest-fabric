@@ -7,28 +7,35 @@ import carminite.events.neoforge.EntityMountEvent;
 import carminite.events.neoforge.EntityTickEvent;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import twilightforest.TFCommon;
 import twilightforest.entity.IHostileMount;
 import twilightforest.init.TFDamageTypes;
 import twilightforest.init.TFDataAttachments;
 
-public final class HostileMountEventListeners {
+@Component
+public class HostileMountEventListeners {
 	public static volatile boolean allowDismount = false;
 
-	public static void init() {
-		ServerLivingEntityEvents.ALLOW_DAMAGE.register(HostileMountEventListeners::handleMountDamage);
-		EntityEvents.CARMINITE_ENTITY_TELEPORT.register(HostileMountEventListeners::preventTeleportingOffHostileMounts);
-		EntityEvents.ENTITY_MOUNT.register(HostileMountEventListeners::preventMountDismount);
-		TickEvents.ENTITY_TICK_POST.register(HostileMountEventListeners::preventHostileMountCrouching);
-		ServerPlayerEvents.JOIN.register(HostileMountEventListeners::playerLogOut);
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register(this::handleMountDamage);
+		EntityEvents.CARMINITE_ENTITY_TELEPORT.register(this::preventTeleportingOffHostileMounts);
+		EntityEvents.ENTITY_MOUNT.register(this::preventMountDismount);
+		TickEvents.ENTITY_TICK_POST.register(this::preventHostileMountCrouching);
+		ServerPlayerEvents.JOIN.register(this::playerLogOut);
 	}
 
-	public static boolean handleMountDamage(LivingEntity entity, DamageSource source, float amount) {
+	private boolean handleMountDamage(LivingEntity entity, DamageSource source, float amount) {
 		// lets not make the player take suffocation damage if riding something
 		if (entity instanceof Player && isRidingUnfriendly(entity) && source.is(DamageTypes.IN_WALL)) {
 			return false;
@@ -42,11 +49,11 @@ public final class HostileMountEventListeners {
 		return true;
 	}
 
-	public static void playerLogOut(ServerPlayer player) {
+	private void playerLogOut(ServerPlayer player) {
 		hostileDismount(player);
 	}
 
-	public static void preventTeleportingOffHostileMounts(CarminiteEntityTeleportEvent event) {
+	private void preventTeleportingOffHostileMounts(CarminiteEntityTeleportEvent event) {
 		// if our grabbed target tries to teleport dont let them
 		if (event.getEntity() instanceof LivingEntity living && isRidingUnfriendly(living)) {
 			event.setCanceled(true);
@@ -59,7 +66,7 @@ public final class HostileMountEventListeners {
 		HostileMountEventListeners.allowDismount = false;
 	}
 
-	public static void preventMountDismount(EntityMountEvent event) {
+	private void preventMountDismount(EntityMountEvent event) {
 		if (!event.getLevel().isClientSide() &&
 			!event.isMounting() && event.getEntityBeingMounted().isAlive() &&
 			event.getEntityMounting() instanceof Player player && player.isAlive() &&
@@ -67,7 +74,7 @@ public final class HostileMountEventListeners {
 			event.setCanceled(true);
 	}
 
-	public static void preventHostileMountCrouching(EntityTickEvent.Post event) {
+	private void preventHostileMountCrouching(EntityTickEvent.Post event) {
 		if (event.getEntity() instanceof IHostileMount)
 			event.getEntity().getPassengers().forEach(e -> e.setShiftKeyDown(false));
 	}

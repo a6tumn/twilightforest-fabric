@@ -1,6 +1,7 @@
 package twilightforest.listeners;
 
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
@@ -13,6 +14,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import org.apache.commons.lang3.tuple.Pair;
+import tamaized.beanification.Component;
+import tamaized.beanification.PostConstruct;
+import twilightforest.TFCommon;
 import twilightforest.components.entity.GiantPickaxeMiningAttachment;
 import twilightforest.init.TFDataAttachments;
 import twilightforest.init.TFItems;
@@ -22,17 +26,20 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public final class LootEventListeners {
+@Component
+public class LootEventListeners {
 	public static Map<Block, Item> GIANT_BLOCK_CONVERSIONS = new HashMap<>();
 
 	private static final GiantPickUsedCondition GIANT_PICK_USED = new GiantPickUsedCondition(LootContext.EntityTarget.THIS);
 
-	public static void init() {
-		LootTableEvents.MODIFY_DROPS.register((_, context, drops) -> LootEventListeners.handleFieryToolDrops(context, drops));
-		LootTableEvents.MODIFY_DROPS.register((_, context, drops) -> LootEventListeners.handleGiantToolGrouping(context, drops));
+	@PostConstruct
+	private void setup() {
+		TFCommon.LOGGER.warn("PostConstruct method invoked for class {} in environment {}", this.getClass().getName(), FabricLoader.getInstance().getEnvironmentType());
+		LootTableEvents.MODIFY_DROPS.register((_, context, drops) -> this.handleFieryToolDrops(context, drops));
+		LootTableEvents.MODIFY_DROPS.register((_, context, drops) -> this.handleGiantToolGrouping(context, drops));
 	}
 
-	public static void handleFieryToolDrops(LootContext context, List<ItemStack> drops) {
+	private void handleFieryToolDrops(LootContext context, List<ItemStack> drops) {
 		ItemInstance tool = context.getOptionalParameter(LootContextParams.TOOL);
 
 		if (tool == null || !tool.is(TFItems.FIERY_PICKAXE)) {
@@ -62,7 +69,7 @@ public final class LootEventListeners {
 		drops.addAll(list.stream().map(Pair::getLeft).toList());
 	}
 
-	public static void handleGiantToolGrouping(LootContext context, List<ItemStack> drops) {
+	private void handleGiantToolGrouping(LootContext context, List<ItemStack> drops) {
 		if (!GIANT_PICK_USED.test(context)) {
 			return;
 		}
