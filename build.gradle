@@ -25,6 +25,13 @@ configurations {
 	shade
 }
 
+configurations {
+	shadowRuntimeElements {
+		canBeConsumed = true
+		canBeResolved = false
+	}
+}
+
 shadowJar {
 	mustRunAfter jar
 	archiveClassifier.set('universal')
@@ -32,6 +39,10 @@ shadowJar {
 	relocate(new SimpleRelocator('tamaized', 'twilightforest')) {
 		exclude 'twilightforest.**'
 	}
+}
+
+artifacts {
+	add('shadowRuntimeElements', tasks.named('shadowJar'))
 }
 
 def secrets = new Properties()
@@ -100,7 +111,7 @@ repositories {
 
 dependencies {
 	// Beanification
-	def beanification = project(':beanification')
+	def beanification = project(path: ':beanification', configuration: 'shadowRuntimeElements')
 	implementation beanification
 	shade beanification
 
