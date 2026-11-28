@@ -1,14 +1,37 @@
+import com.github.jengelman.gradle.plugins.shadow.relocation.SimpleRelocator
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 
-plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-	id 'maven-publish'
+buildscript {
+	dependencies {
+		classpath files("beanification/build/libs/beanification-fabric-connector-0.20.1-gradle.jar")
+	}
 }
+
+plugins {
+	id 'maven-publish'
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'com.gradleup.shadow' version "${shadowjar_version}"
+}
+
+apply plugin: 'tamaized.beanification'
 
 wrapper {
 	gradleVersion = '9.9.1'
 	distributionType = Wrapper.DistributionType.BIN
+}
+
+configurations {
+	shade
+}
+
+shadowJar {
+	mustRunAfter jar
+	archiveClassifier.set('universal')
+	configurations = [project.configurations.shade]
+	relocate(new SimpleRelocator('tamaized', 'twilightforest')) {
+		exclude 'twilightforest.**'
+	}
 }
 
 def secrets = new Properties()
@@ -76,6 +99,11 @@ repositories {
 }
 
 dependencies {
+	// Beanification
+	def beanification = project(':beanification')
+	implementation beanification
+	shade beanification
+
 	// Minecraft & Fabric
 	minecraft "com.mojang:minecraft:${base_minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${loader_version}"
@@ -170,3 +198,5 @@ publishing {
 		}
 	}
 }
+
+build.dependsOn shadowJar
